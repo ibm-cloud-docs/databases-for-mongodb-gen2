@@ -2,9 +2,9 @@
 
 copyright:
   years: 2026
-lastupdated: "2026-10-14"
+lastupdated: "2026-12-07"
 
-keywords: provision cloud databases, terraform, provisioning parameters, cli, resource controller api, provision mongodb, provision mongodb enterprise sharding, provision mongodb ees
+keywords: provision cloud databases, terraform, provisioning parameters, cli, resource controller api, provision mongodb, provision mongodb enterprise sharding, provision mongodb ees, single node, single member, non-ha, single zone
 
 subcollection: databases-for-mongodb-gen2
 
@@ -19,11 +19,52 @@ subcollection: databases-for-mongodb-gen2
 
 Provision an {{site.data.keyword.databases-for-mongodb_full}} Enterprise Sharding deployment through the [catalog](https://cloud.ibm.com/databases/databases-for-mongodb/create){: external}, the [{{site.data.keyword.databases-for}} CLI plug-in](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-cdb-reference){: external}, the [{{site.data.keyword.databases-for}} API](https://cloud.ibm.com/apidocs/cloud-databases-api/cloud-databases-api-v5){: external}, or through [Terraform](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/database){: external}.
 
-By default, all deployments are provisioned as highly available formations with three members per shard. You can provision with one, two, or three shards. You can also scale shards after provisioning. For more information, see [Scaling shards](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-enterprise-sharding-scaling).
+By default, all deployments are provisioned as highly available formations with three members per shard. You can provision with one, two, or three shards, and scale shards after provisioning. For more information, see [Scaling shards](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-enterprise-sharding-scaling).
 {: note}
 
-To provision a non-HA, single-zone, single-member instance for development or testing, see [Provisioning a single-node instance](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-enterprise-sharding-provisioning-single-node).
-{: tip}
+## Single-node deployments (Beta)
+{: #single-node-overview}
+
+Single-node deployments are available as a Beta feature for selected {{site.data.keyword.databases-for-mongodb}} deployments for evaluation purposes only.
+Functionality, pricing, and availability will evolve at general availability.
+{: beta}
+
+A single-node deployment provisions one member instead of the default three-member high-availability formation. It is intended for non-production use cases, such as development, testing, and proof-of-concept workloads.
+
+Single-node provisioning is supported only for **{{site.data.keyword.databases-for-mongodb_full}} Enterprise Sharding** on Gen 2, and only for **single-shard deployments**. Multi-shard single-node formations are not supported.
+{: restriction}
+
+### Current limitations
+{: #single-node-limitations}
+
+- No pricing charges apply for compute during the Beta period.
+- Only the default deployment profile is supported.
+- Scaling to larger deployment profiles is not supported.
+- Availability is currently limited to supported database services and regions.
+- Single-node deployments are supported on single-shard instances only.
+
+For production workloads that require resiliency to infrastructure failures and maintenance events, use a highly available deployment.
+{: important}
+
+### Considerations before you provision a single-node instance
+{: #single-node-considerations}
+
+Review the following limitations compared to a standard high-availability deployment.
+
+**No high availability**
+: A single-node instance consists of a single database member with no replica set peers. If the node becomes unavailable due to host failure, planned maintenance, or a zone-level disruption, the database remains unavailable until the node recovers. Automatic failover is not supported.
+
+**Reduced service level objectives**
+: Single-node instances do not provide the same availability characteristics as multi-member deployments. Review your Service Level Agreement (SLA) carefully before using a single-node instance in any workload that requires continuous availability.
+
+**Not recommended for production**
+: Single-node deployments are intended for development, testing, and proof-of-concept workloads. They are not recommended for production workloads.
+
+**Single shard only**
+: Single-node deployments support only a single shard. You cannot provision a single-node deployment with multiple shards. If your workload requires multiple shards, use a standard high-availability deployment.
+
+**Scaling to high availability**
+: A single-node instance can be scaled into a high-availability deployment by increasing the member count from `1` to `3`. This change converts the deployment to a standard three-member replica set without requiring a new deployment or data migration. After the deployment is configured for high availability, you can scale from a single-shard deployment to a multi-shard deployment as needed. Direct provisioning of a multi-shard deployment from a single-node deployment is not supported.
 
 ## Provisioning through the {{site.data.keyword.cloud_notm}} console
 {: #catalog}
@@ -42,7 +83,7 @@ Provision from the console by specifying the following parameters.
 Select the platform for your deployment.
 
 - **Gen 1:** {{site.data.keyword.cloud}}'s original platform, available across all {{site.data.keyword.cloud}} data centers.
-- **Gen 2:** {{site.data.keyword.cloud}}'s latest platform, based on a highly secure software-defined networking architecture. Gen 2 is optimized for cloud-native applications and currently available only in Montreal, Chennai, Mumbai, Frankfurt, Madrid, Sydney, Washington, Dallas, and London.
+- **Gen 2:** {{site.data.keyword.cloud}}'s latest platform, based on a highly secure software-defined networking architecture. Gen 2 is optimized for cloud-native applications.
 
 For more details, see [Overview of Gen 1 (Classic) and Gen 2 (VPC)](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-overview-gen1-gen2&interface=ui).
 
@@ -71,7 +112,7 @@ Disk size can be increased after provisioning but cannot be decreased to prevent
 - **Database version:** [Set only at deployment]{: tag-red} This is the version of your MongoDB deployment. The console highlights the preferred version to ensure optimal performance. For more information, see [Versioning policy](/docs/cloud-databases?topic=cloud-databases-versioning-policy){: external}.
 - **Database edition:** [Set only at deployment]{: tag-red} On Gen 2, only the **Enterprise Sharding** edition is available.
 - **Encryption:** [Set only at deployment]{: tag-red} If you use [Key Protect](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-key-protect){: external}, an instance and key can be selected to encrypt the deployment's disk. If you do not use your own key, the deployment automatically creates and manages its own disk encryption key.
-- **Endpoints:** [Set only at deployment]{: tag-red} - For Gen 2, only private endpoints are supported.
+- **Endpoints:** [Set only at deployment]{: tag-red} For Gen 2, only private endpoints are supported.
 
 After you select the appropriate settings, click **Create** to start the provisioning process.
 
@@ -85,78 +126,101 @@ After you select the appropriate settings, click **Create** to start the provisi
 
 Before provisioning, follow the instructions provided in the documentation to install the [{{site.data.keyword.cloud_notm}} CLI tool](/docs/cli?topic=cli-install-ibmcloud-cli){: external}.
 
-1. Log in to {{site.data.keyword.cloud_notm}}. If you use a federated user ID, switch to a one-time passcode (`ibmcloud login --sso`), or use an API key (`ibmcloud login --apikey key or @key_file`) to authenticate. For more information about logging in by using the CLI, see [General CLI (ibmcloud) commands](/docs/cli?topic=cli-ibmcloud_cli#ibmcloud_login){: external} under `ibmcloud login`.
+1. Log in to {{site.data.keyword.cloud_notm}}. If you use a federated user ID, it's important that you switch to a one-time passcode (`ibmcloud login --sso`), or use an API key (`ibmcloud login --apikey key or @key_file`) to authenticate. For more information about how to log in by using the CLI, see [General CLI (ibmcloud) commands](/docs/cli?topic=cli-ibmcloud_cli#ibmcloud_login){: external} under `ibmcloud login`.
 
    ```sh
    ibmcloud login
    ```
    {: pre}
 
-2. Provision your database with the following command:
+2. You can provision {{site.data.keyword.databases-for-mongodb_full}} Enterprise Sharding instances on the [Isolated compute](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-isolated-compute&interface=ui) hosting model on the Gen 2 platform.
+
+3. Provision your database with the following command:
 
    ```sh
    ibmcloud resource service-instance-create <INSTANCE_NAME> <SERVICE_NAME> <SERVICE_PLAN_NAME> <LOCATION> <RESOURCE_GROUP> -p '{"host_flavor": "<host_flavor value>"}'
    ```
    {: pre}
 
-  For example, to provision a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding instance, use a command like:
+   The fields in the command are described in the following table.
 
-   ```sh
-   ibmcloud resource service-instance-create test-database databases-for-mongodb enterprise-sharding-gen2 ca-mon -p '{"host_flavor": "bx3d.8x40.encrypted", "shards": 2, "storage_gb": 100 }'
-   ```
-   {: pre}
-
-  Provision a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding isolated instance with the same `host_flavor` -p parameter, setting it to the desired isolated size. See the available hosting sizes and `host_flavor` values in the [host flavor sizing table](#host-flavor-parameter-cli).
-
-Since the members host flavor selection includes CPU and RAM sizes (`bx3d.4x20.encrypted` is 4 CPU and 20 RAM), this request does not accept both, an isolated size selection and separate CPU and RAM allocation selections.
-{: note}
-
-   The fields in the command are described in the table that follows.
-
-| Field                                     | Description                                                                                                                                                                                                                                 | Flag |
-| -------------------------------------------| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------| ------|
-| `INSTANCE_NAME` [Required]{: tag-red}     | The instance name can be any string and is the name that is used on the web and in the CLI to identify the new deployment.                                                                                                                  |      |
-| `SERVICE_NAME` [Required]{: tag-red}      | Name or ID of the service. For {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding, use `databases-for-mongodb`.                                                                                                                |      |
-| `SERVICE_PLAN_NAME` [Required]{: tag-red} | `enterprise-sharding-gen2`                                                                                                                                                                                                                  |      |
-| `LOCATION` [Required]{: tag-red}          | The location where you want to deploy. To retrieve a list of regions, use the `ibmcloud regions` command.                                                                                                                                   |      |
-| `RESOURCE_GROUP`                          | The Resource group name. The default value is `default`.                                                                                                                                                                                    | -g   |
-| `--parameters`                            | JSON file or JSON string of parameters to create service instance                                                                                                                                                                           | -p   |
-| `host_flavor`                             | To provision an Isolated compute instance, use `{"host_flavor": "<host_flavor value>"}`. For Isolated compute, select the desired CPU and RAM configuration. For more information, see the following [Table 2](#host-flavor-parameter-cli). |      |
+   | Field | Description | Flag |
+   |-------|-------------|------|
+   | `INSTANCE_NAME` [Required]{: tag-red} | The instance name can be any string and is the name that is used on the web and in the CLI to identify the new deployment. | |
+   | `SERVICE_NAME` [Required]{: tag-red} | Name or ID of the service. For {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding, use `databases-for-mongodb`. | |
+   | `SERVICE_PLAN_NAME` [Required]{: tag-red} | `enterprise-sharding-gen2` | |
+   | `LOCATION` [Required]{: tag-red} | The location where you want to deploy. To retrieve a list of regions, use the `ibmcloud regions` command. | |
+   | `RESOURCE_GROUP` | The Resource group name. The default value is `default`. | -g |
+   | `--parameters` | JSON file or JSON string of parameters to create service instance. | -p |
+   | `host_flavor` | To provision an Isolated compute instance, use `{"host_flavor": "<host_flavor value>"}`. For Isolated compute, select the desired CPU and RAM configuration. For more information, see the [Members host flavor sizing parameter table](#host-flavor-parameter-cli). | |
+   | `members` | Set this parameter to `1` to provision a single-node, non-high-availability deployment. Omit this parameter or set it to `3` to provision the default high-availability deployment. | |
    {: caption="Basic command format fields" caption-side="bottom"}
 
-   You see a response similar to the following example:
+#### Example: Standard HA deployment (3 members, 2 shards)
+{: #cli-example-ha}
+{: cli}
 
-    ```text
-    Creating service instance INSTANCE_NAME in resource group default of account    USER...
-    OK
-    Service instance INSTANCE_NAME was created.
-    Name:                INSTANCE_NAME
-    ID:                  crn:v1:bluemix:public:databases-for-mongodb:us-south:a/40ddc34a846383BGB5b60e:dd13152c-fe15-4bb6-af94-fde0af5303f4::
-    GUID:                dd13152c-fe15-4bb6-af94-fde0af56897
-    Location:            LOCATION
-    State:               provisioning
-    Type:                service_instance
-    Sub Type:            Public
-    Service Endpoints:   private
-    Allow Cleanup:       false
-    Locked:              false
-    Created at:          2026-06-26T19:42:07Z
-    Updated at:          2026-06-26T19:42:07Z
-    Last Operation:
-                         Status    create in progress
-                         Message   Started create instance operation
-    ```
-    {: codeblock}
+```sh
+ibmcloud resource service-instance-create test-database databases-for-mongodb enterprise-sharding-gen2 ca-mon \
+  -p '{"host_flavor": "bx3d.8x40.encrypted", "shards": 2, "storage_gb": 100}'
+```
+{: pre}
 
+#### Example: Single-node deployment (Beta)
+{: #cli-example-single-node}
+{: cli}
 
-3. To check provisioning status, use the following command:
+To provision a single-node instance for development or testing, set `"members": 1` inside the `dataservices.mongodbees` object. Only single-shard deployments are supported for single-node formations.
+{: note}
+
+```sh
+ibmcloud resource service-instance-create my-single-node-mongodb \
+  databases-for-mongodb \
+  enterprise-sharding-gen2 \
+  us-east \
+  -p '{
+    "dataservices": {
+      "mongodbees": {
+        "host_flavor": "bx3d.4x20.encrypted",
+        "members": 1
+      }
+    }
+  }'
+```
+{: pre}
+
+You will see a response like:
+
+```text
+Creating service instance INSTANCE_NAME in resource group default of account USER...
+OK
+Service instance INSTANCE_NAME was created.
+Name:                INSTANCE_NAME
+ID:                  crn:v1:bluemix:public:databases-for-mongodb:us-south:a/40ddc34a846383BGB5b60e:dd13152c-fe15-4bb6-af94-fde0af5303f4::
+GUID:                dd13152c-fe15-4bb6-af94-fde0af56897
+Location:            LOCATION
+State:               provisioning
+Type:                service_instance
+Sub Type:            Public
+Service Endpoints:   private
+Allow Cleanup:       false
+Locked:              false
+Created at:          2026-06-26T19:42:07Z
+Updated at:          2026-06-26T19:42:07Z
+Last Operation:
+                     Status    create in progress
+                     Message   Started create instance operation
+```
+{: codeblock}
+
+- To check provisioning status, use the following command:
 
    ```sh
    ibmcloud resource service-instance <INSTANCE_NAME>
    ```
    {: pre}
 
-   When complete, you see a response similar to the following example:
+   When complete, a response similar to the following example is displayed:
 
    ```text
    Retrieving service instance INSTANCE_NAME in resource group default under account USER's Account as USER...
@@ -183,7 +247,7 @@ Since the members host flavor selection includes CPU and RAM sizes (`bx3d.4x20.e
    ```
    {: codeblock}
 
-4. Optional: To delete a service instance, run the following command:
+- Optional: To delete a service instance, run the following command:
 
    ```sh
    ibmcloud resource service-instance-delete <INSTANCE_NAME_OR_CRN>
@@ -199,15 +263,16 @@ The `host_flavor` parameter defines your Compute sizing.
 - To provision an isolated compute instance, input the appropriate value for your desired CPU and RAM configuration.
 
 | Host size | vCPU x RAM           | host_flavor value     |
-| -----------| ----------------------| -----------------------|
+|-----------| ---------------------| ----------------------|
 | 4x20      | 4 vCPU x 20 GB RAM   | bx3d.4x20.encrypted   |
 | 8x40      | 8 vCPU x 40 GB RAM   | bx3d.8x40.encrypted   |
 | 16x80     | 16 vCPU x 80 GB RAM  | bx3d.16x80.encrypted  |
 | 32x160    | 32 vCPU x 160 GB RAM | bx3d.32x160.encrypted |
 | 48x240    | 48 vCPU x 240 GB RAM | bx3d.48x240.encrypted |
-  {: caption="Members host flavor sizing parameter" caption-side="bottom"}
+{: caption="Members host flavor sizing parameter" caption-side="bottom"}
 
-CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling is planned for a future release. If you provisioned an isolated instance or switched from a deployment with autoscaling, monitor your resources by using [{{site.data.keyword.monitoringfull}} integration](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-monitoring){: external}, which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
+
+CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling will be available in a future release. If you provision an isolated deployment or migrate from a deployment with disk autoscaling enabled, monitor disk usage by using the [{{site.data.keyword.monitoringfull}} integration](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-monitoring){: external}, which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
 {: note}
 
 ### The `--parameters` parameter
@@ -244,7 +309,7 @@ Follow these steps to provision by using the [Resource Controller API](https://c
 
 3. You can provision {{site.data.keyword.databases-for-mongodb_full}} Enterprise Sharding instances on the [isolated compute](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-isolated-compute&interface=ui) hosting model on the Gen 2 platform.
 
-    As shown, the isolated compute host flavors available to a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding instance are:
+    The isolated compute host flavors available to a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding instance are:
 
     - `bx3d.4x20.encrypted`
     - `bx3d.8x40.encrypted`
@@ -252,9 +317,7 @@ Follow these steps to provision by using the [Resource Controller API](https://c
     - `bx3d.32x160.encrypted`
     - `bx3d.48x240.encrypted`
 
-    See below for more information about the `host_flavor` parameter.
-
-4. After you have all the required information, [provision a new resource instance](https://cloud.ibm.com/apidocs/resource-controller/resource-controller#create-resource-instance){: external} with the {{site.data.keyword.cloud_notm}} Resource Controller.
+4. [Provision a new resource instance](https://cloud.ibm.com/apidocs/resource-controller/resource-controller#create-resource-instance){: external} with the {{site.data.keyword.cloud_notm}} Resource Controller.
 
     ```sh
     curl -X POST \
@@ -267,57 +330,84 @@ Follow these steps to provision by using the [Resource Controller API](https://c
         "resource_group": "RESOURCE_GROUP_ID",
         "resource_plan_id": "<SERVICE_PLAN_NAME>",
         "dataservices": {
-          "<db-service>":{
-            "host_flavor": "<members_host_flavor_value>",
+          "mongodbees":{
+            "host_flavor": "<members_host_flavor_value>"
           }
         }
       }'
     ```
     {: pre}
 
-    ### Example
-    {: #provision-controller-api-example}
-    {: api}
+### Example: A standard high-availability deployment with three members and two shards
+{: #provision-controller-api-example-ha}
+{: api}
 
-    To make an isolated compute instance, follow this example:
-
-    ```sh
-      curl -X POST https://resource-controller.cloud.ibm.com/v2/resource_instances -H "Authorization: Bearer <IAM token>" -H 'Content-Type: application/json' -d '{
-      "name": "my-instance",
-      "target": "ca-mon",
-      "resource_group": "5c49eabc-f5e8-5881-a37e-2d100a33b3df",
-      "resource_plan_id": databases-for-mongodb-gen2-enterprise-sharding",
-      "dataservices": {
-        "mongodbees": {
-            "storage_gb": 10,
-            "host_flavor": "bx3d.4x20.encrypted",
-            "shards": 2
-          },
-        "encryption": {
-          "disk": "crn:v1..."
-        },
-        "version": "8",
+```sh
+curl -X POST https://resource-controller.cloud.ibm.com/v2/resource_instances \
+  -H "Authorization: Bearer <IAM token>" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "my-instance",
+    "target": "ca-mon",
+    "resource_group": "5c49eabc-f5e8-5881-a37e-2d100a33b3df",
+    "resource_plan_id": "databases-for-mongodb-gen2-enterprise-sharding",
+    "dataservices": {
+      "mongodbees": {
+        "storage_gb": 10,
+        "host_flavor": "bx3d.4x20.encrypted",
+        "shards": 2
       },
-    }'
-    ```
-    {: pre}
+      "encryption": {
+        "disk": "crn:v1..."
+      },
+      "version": "8"
+    }
+  }'
+```
+{: pre}
 
-    Provision a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding isolated instance with the same `host_flavor` parameter, setting it to the desired isolated size. For available hosting sizes and `host_flavor` values, see the [host flavor sizing table](#host-flavor-parameter-api). For example, `{"host_flavor": "bx3d.4x20.encrypted"}`.
+### Example: Single-node deployment (Beta)
+{: #provision-controller-api-example-single-node}
+{: api}
+
+Set `"members": 1` inside the `dataservices.mongodbees` object to request a single-node deployment. Single-node deployments support only a single shard.
+{: note}
+
+```sh
+curl -X POST \
+  https://resource-controller.cloud.ibm.com/v2/resource_instances \
+  -H "Authorization: Bearer <IAM_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "my-single-node-mongodb",
+    "target": "us-east",
+    "resource_group": "5c49eabc-f5e8-5881-a37e-2d100a33b3df",
+    "resource_plan_id": "databases-for-mongodb-gen2-enterprise-sharding",
+    "dataservices": {
+      "mongodbees": {
+        "host_flavor":"bx3d.4x20.encrypted",
+        "members": 1
+      }
+    }
+  }'
+```
+{: pre}
+
+The fields in the request body are described in the table that follows.
+
+| Field | Description |
+|-------|-------------|
+| `name` [Required]{: tag-red} | The instance name can be any string and is the name used on the web and in the CLI to identify the new deployment. |
+| `resource_plan_id` [Required]{: tag-red} | Name or ID of the service. For {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding, use `databases-for-mongodb-gen2-enterprise-sharding`. |
+| `target` [Required]{: tag-red} | The location where you want to deploy. To retrieve a list of regions, use the `ibmcloud regions` command. |
+| `resource_group` [Required]{: tag-red} | The ID of the resource group to deploy into. |
+| `--parameters` | JSON file or JSON string of parameters to create service instance. | -p |
+| `host_flavor` | To provision an isolated compute instance, use `{"host_flavor": "<members_host_flavor value>"}`. For isolated compute, select desired CPU and RAM configuration. For more information, see the following table. | |
+| `members` | Set this parameter to `1` to provision a single-node, non-high-availability deployment. Omit this parameter or set it to `3` to provision the default high-availability deployment. | |
+{: caption="API request body fields" caption-side="bottom"}
 
 Since the members host flavor selection includes CPU and RAM sizes (`bx3d.4x20.encrypted` is 4 CPU and 20 RAM), this request does not accept both, an isolated size selection and separate CPU and RAM allocation selections.
 {: note}
-
-   The fields in the command are described in the table that follows.
-
-   | Field | Description | Flag |
-   |-------|------------|------------|
-   | `name` [Required]{: tag-red} | The instance name can be any string and is the name that is used on the web and in the CLI to identify the new deployment. |  |
-   | `resource_plan_id` [Required]{: tag-red} | Name or ID of the service. For {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding, use `databases-for-mongodb-enterprise-sharding`. |  |
-   | `target` [Required]{: tag-red} | The location where you want to deploy. To retrieve a list of regions, use the `ibmcloud regions` command. |  |
-   | `resource_group`[Required]{: tag-red} | The Resource group name. The default value is `default`. | -g |
-   | `--parameters` | JSON file or JSON string of parameters to create service instance. See following information for more details. | -p |
-   | `host_flavor` | To provision an isolated compute instance, use `{"host_flavor": "<members_host_flavor value>"}`. For isolated compute, select desired CPU and RAM configuration. For more information, see the following table.| |
-   {: caption="Basic command format fields" caption-side="bottom"}
 
 ### The `host_flavor` parameter
 {: #host-flavor-parameter-api}
@@ -326,7 +416,7 @@ Since the members host flavor selection includes CPU and RAM sizes (`bx3d.4x20.e
 The `host_flavor` parameter defines your Compute sizing. To provision an isolated compute instance, input the appropriate value for your desired CPU and RAM configuration.
 
 | Member Host flavor | vCPU x RAM           | host_flavor value     |
-| --------------------| ----------------------| -----------------------|
+|--------------------| ---------------------| ----------------------|
 | 4x20               | 4 vCPU x 20 GB RAM   | bx3d.4x20.encrypted   |
 | 8x40               | 8 vCPU x 40 GB RAM   | bx3d.8x40.encrypted   |
 | 16x80              | 16 vCPU x 80 GB RAM  | bx3d.16x80.encrypted  |
@@ -334,7 +424,8 @@ The `host_flavor` parameter defines your Compute sizing. To provision an isolate
 | 48x240             | 48 vCPU x 240 GB RAM | bx3d.48x240.encrypted |
 {: caption="Members host flavor sizing parameter" caption-side="bottom"}
 
-CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling is planned for a future release. If you provisioned an isolated instance or switched from a deployment with autoscaling, monitor your resources by using [{{site.data.keyword.monitoringfull}} integration](/docs/cloud-databases-gen2?topic=cloud-databases-gen2-monitoring), which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
+
+CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling will be available in a future release. If you provision an isolated deployment or migrate from a deployment with disk autoscaling enabled, monitor disk usage by using the [{{site.data.keyword.monitoringfull}} integration](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-monitoring), which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
 {: note}
 
 ### List of additional parameters
@@ -368,21 +459,27 @@ Select the [hosting model](/docs/databases-for-mongodb?topic=databases-for-mongo
 {: #provisioning-isolated-computer-terraform}
 {: terraform}
 
-Provision a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding isolated instance with the `"host_flavor"` parameter, setting it to the desired isolated size. For available hosting sizes and `host_flavor` values, see the [host flavor sizing table](#host-flavor-parameter-terraform). For example, `{"host_flavor": "bx3d.4x20.encrypted"}`. Because the host flavor selection includes CPU and RAM sizes (`bx3d.4x20.encrypted` is 4 CPU and 20 RAM), this request does not accept both an isolated size selection and separate CPU and RAM allocation selections.
+Provision a {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding isolated instance with the `"host_flavor"` parameter, setting it to the desired isolated size. Available hosting sizes and their `host_flavor value` parameters are listed in [Table 1](#host-flavor-parameter-terraform). Note that since the host flavor selection includes CPU and RAM sizes (`bx3d.4x20.encrypted` is 4 CPU and 20 RAM), this request does not accept both an isolated size selection and separate CPU and RAM allocation selections.
+
+#### Example: Standard HA deployment (3 members)
+{: #terraform-example-ha}
+{: terraform}
 
 ```terraform
 data "ibm_resource_group" "group" {
   name = "<your_group>"
 }
-resource "ibm_database" "<your_database>" {
+
+resource "ibm_database" "mongodb_ha" {
   name              = "<your_database_name>"
-  plan              = "enterprise-sharding"
+  plan              = "enterprise-sharding-gen2"
   location          = "eu-gb"
   service           = "databases-for-mongodb"
   resource_group_id = data.ibm_resource_group.group.id
   service_endpoints = "private"
   tags              = ["tag1", "tag2"]
-  adminpassword                = "password12"
+  adminpassword     = "password12"
+
   group {
     group_id = "member"
     host_flavor {
@@ -392,30 +489,77 @@ resource "ibm_database" "<your_database>" {
       allocation_mb = 256000
     }
   }
-  users {
-    name     = "user123"
-    password = "password12"
-  }
   allowlist {
     address     = "172.168.1.1/32"
     description = "desc"
   }
 }
+
 output "ICD MongoDB database connection string" {
-  value = "http://${ibm_database.test_acc.ibm_database_connection.icd_conn}"
+  value = "http://${ibm_database.mongodb_ha.ibm_database_connection.icd_conn}"
 }
 ```
 {: codeblock}
+
+#### Example: Single-node deployment (Beta)
+{: #terraform-example-single-node}
+{: terraform}
+
+Set `members { allocation_count = 1 }` in the `group` block to provision a single-node, non-HA formation. Only single-shard deployments are supported for single-node formations.
+{: note}
+
+```terraform
+data "ibm_resource_group" "group" {
+  name = "<your_group>"
+}
+
+resource "ibm_database" "mongodb_single_node" {
+  name              = "<your_database_name>"
+  plan              = "enterprise-sharding-gen2"
+  location          = "us-east"
+  service           = "databases-for-mongodb"
+  service_endpoints = "private"
+  tags              = ["tag1", "tag2"]
+
+  group {
+    group_id = "member"
+    members = 1
+    host_flavor {
+      id = "bx3d.4x20.encrypted"
+    }
+    disk {
+      allocation_mb = 102400
+    }
+  }
+
+  resource_group_id = data.ibm_resource_group.group.id
+
+}
+```
+{: codeblock}
+
+
+
+The fields relevant to Terraform provisioning are described in the table that follows.
+
+| Field | Description |
+|-------|-------------|
+| `plan` [Required]{: tag-red} | Must be `enterprise-sharding-gen2` for {{site.data.keyword.databases-for-mongodb}} Enterprise Sharding on Gen 2. |
+| `location` [Required]{: tag-red} | The region where you want to deploy. |
+| `group.group_id` | Must be `member` to configure the member group for the instance. |
+| `group.members.allocation_count` | Set to `1` to provision a single-node, non-HA formation. Set to `3` (or omit) to provision the default high-availability formation. |
+| `group.host_flavor.id` | The compute size for the instance. See the `host_flavor` values in [The `host_flavor` parameter](#host-flavor-parameter-terraform). |
+| `timeouts.create` | The maximum time allowed for the provisioning operation to complete. Set to `120m` for single-node instances. |
+{: caption="Terraform provisioning fields" caption-side="bottom"}
 
 ### The `host flavor` parameter
 {: #host-flavor-parameter-terraform}
 {: terraform}
 
-The `host_flavor` parameter defines your Compute sizing.
-To provision an isolated compute instance, input the appropriate value for your desired CPU and RAM configuration. See the values in the following table.
+The `host_flavor` parameter defines your Compute sizing. To provision an isolated compute instance, input the appropriate value for your desired CPU and RAM configuration.
 
 | Host size | vCPU x RAM           | host_flavor value     |
-| -----------| ----------------------| -----------------------|
+|-----------| ---------------------| ----------------------|
 | 4x20      | 4 vCPU x 20 GB RAM   | bx3d.4x20.encrypted   |
 | 8x40      | 8 vCPU x 40 GB RAM   | bx3d.8x40.encrypted   |
 | 16x80     | 16 vCPU x 80 GB RAM  | bx3d.16x80.encrypted  |
@@ -423,5 +567,6 @@ To provision an isolated compute instance, input the appropriate value for your 
 | 48x240    | 48 vCPU x 240 GB RAM | bx3d.48x240.encrypted |
 {: caption="Host flavor sizing parameter" caption-side="bottom"}
 
-CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling is planned for a future release. If you provisioned an isolated instance or switched from a deployment with autoscaling, monitor your resources by using [{{site.data.keyword.monitoringfull}} integration](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-monitoring), which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
+
+CPU and RAM autoscaling is not supported on {{site.data.keyword.databases-for}} isolated compute. Disk autoscaling will be available in a future release. If you provision an isolated deployment or migrate from a deployment with disk autoscaling enabled, monitor disk usage by using the [{{site.data.keyword.monitoringfull}} integration](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-monitoring) which provides metrics for memory, disk space, and disk I/O utilization. To add resources to your instance, manually scale your deployment.
 {: note}
