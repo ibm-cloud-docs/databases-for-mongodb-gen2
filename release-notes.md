@@ -2,7 +2,7 @@
 
 copyright:
   years: 2026
-lastupdated: "2026-11-20"
+lastupdated: "2026-12-10"
 
 keywords: databases-for-mongodb release notes
 
@@ -21,6 +21,13 @@ content-type: release-note
 
 Use these release notes to learn about the latest updates to {{site.data.keyword.databases-for-mongodb_full_notm}} that are grouped by _date_ or _build number_.
 {: shortdesc}
+
+## 10 December 2026
+{: #cloud-databases-for-mongodb-gen2-10dec2026}
+{: release-note}
+
+More regions available for {{site.data.keyword.databases-for-mongodb}} Gen 1 to Gen 2 migration
+:  Migration from Gen 1 (Classic) to Gen 2 (VPC) is now available in the Sydney (`au-syd`), Osaka (`jp-osa`), Tokyo (`jp-tok`), Toronto (`ca-tor`), Madrid (`eu-es`), and London (`eu-gb`) regions, in addition to Washington (`us-east`), Dallas (`us-south`), and São Paulo (`br-sao`), for {{site.data.keyword.databases-for-mongodb}}. For more information, see [Migrating {{site.data.keyword.databases-for-mongodb}} from Gen 1 to Gen 2](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-migrating-mongodb-standard-gen1-to-gen2&interface=ui) or [Migrating {{site.data.keyword.databases-for-mongodb}} Enterprise Edition from Gen 1 to Gen 2](/docs/databases-for-mongodb-gen2?topic=databases-for-mongodb-gen2-migrating-mongodb-enterprise-gen1-to-gen2&interface=ui).
 
 ## 5 November 2026
 {: #cloud-databases-for-mongodb-gen2-05nov2026}
