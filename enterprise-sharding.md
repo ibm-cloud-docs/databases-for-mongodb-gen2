@@ -2,7 +2,7 @@
 copyright:
 
   years: 2026
-lastupdated: "2026-07-01"
+lastupdated: "2026-12-17"
 
 keywords: databases, mongodbee, Enterprise Edition, sharding, horizontal scaling, gen2, plan consolidation
 
@@ -21,7 +21,7 @@ subcollection: databases-for-mongodb-gen2
 ## Plan consolidation on Gen 2
 {: #enterprise-sharding-plan-consolidation}
 
-On Gen 2, the Enterprise Edition plan consolidates the previous Gen 1 Enterprise and Enterprise Sharding plans into a single offering. All Enterprise Edition deployments start with one shard (3 members), which is equivalent to the basic Enterprise Edition on Gen 1. As your needs grow, you can add up to 5 additional shards for a total of 6 shards (18 members), providing a seamless scaling path without requiring migration to a different plan.
+On Gen 2, the Enterprise Edition plan consolidates the previous Gen 1 Enterprise and Enterprise Sharding plans into a single offering. All Enterprise Edition deployments start with one shard (3 members), which is equivalent to the basic Enterprise Edition on Gen 1. As your needs grow, you can add up to 2 additional shards for a total of 3 shards (9 members), providing a seamless scaling path without requiring migration to a different plan.
 
 
 
@@ -30,7 +30,7 @@ On Gen 2, the Enterprise Edition plan consolidates the previous Gen 1 Enterprise
 
 Sharding provides a future-proof architecture that grows with your application:
 
-- **Break through vertical scaling limits** – When adding more CPUs or RAM to a single cluster reaches physical or practical limits, sharding distributes your data across multiple machines. {{site.data.keyword.databases-for-mongodb}} supports up to 4 TB per shard, allowing a maximum of 24 TB across 6 shards.
+- **Break through vertical scaling limits** – When adding more CPUs or RAM to a single cluster reaches physical or practical limits, sharding distributes your data across multiple machines. {{site.data.keyword.databases-for-mongodb}} supports up to 2 TB per shard, allowing a maximum of 6 TB across 3 shards.
 
 - **Increase throughput for reads and writes** – Horizontal scaling adds cluster nodes, distributing the load across multiple shards instead of overloading a single node. Each shard handles a portion of your workload, enabling higher overall throughput.
 
@@ -73,9 +73,9 @@ For more information, see [Responsibilities for {{site.data.keyword.databases-fo
 {: #enterprise-sharding-specifications}
 
 - **Default configuration**: 1 shard (3 members)
-- **Maximum cluster size**: 6 shards × 3 members (18 members total)
+- **Maximum cluster size**: 3 shards × 3 members (9 members total)
 - **Storage per shard**: Maximum of 4 TB (2 TB recommended)
-- **Total storage capacity**: Up to 24 TB across all shards
+- **Total storage capacity**: Up to 6 TB across all shards
 - **Scaling direction**: Shards can only be added, not removed. Plan your scaling strategy in advance.
 
 ### Migration and adoption
